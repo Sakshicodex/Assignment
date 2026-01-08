@@ -1,0 +1,317 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   BASE STYLES
+   ============================================ */
+
+:root {
+  --page-width: 816px;
+  --page-height: 1056px;
+  --content-width: 624px;
+  --content-height: 864px;
+  --margin: 96px;
+  --page-gap: 40px;
+  --background-color: #e5e7eb;
+  --page-color: #ffffff;
+}
+
+/* ============================================
+   EDITOR STYLES
+   ============================================ */
+
+/* Tiptap editor base styles */
+.ProseMirror {
+  outline: none;
+  min-height: var(--content-height);
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  color: #1f2937;
+}
+
+/* Prevent paragraphs from breaking across visual page boundaries */
+.ProseMirror p,
+.ProseMirror li,
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror blockquote {
+  break-inside: avoid;
+}
+
+/* Placeholder styling */
+.ProseMirror p.is-editor-empty:first-child::before {
+  color: #9ca3af;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Headings */
+.ProseMirror h1 {
+  font-size: 24pt;
+  font-weight: bold;
+  margin-bottom: 0.5em;
+  margin-top: 1em;
+  line-height: 1.2;
+}
+
+.ProseMirror h2 {
+  font-size: 18pt;
+  font-weight: bold;
+  margin-bottom: 0.5em;
+  margin-top: 0.8em;
+  line-height: 1.3;
+}
+
+.ProseMirror h3 {
+  font-size: 14pt;
+  font-weight: bold;
+  margin-bottom: 0.4em;
+  margin-top: 0.6em;
+  line-height: 1.4;
+}
+
+/* Paragraphs */
+.ProseMirror p {
+  margin-bottom: 0.75em;
+}
+
+/* Lists */
+.ProseMirror ul,
+.ProseMirror ol {
+  padding-left: 1.5em;
+  margin-bottom: 0.75em;
+}
+
+.ProseMirror ul {
+  list-style-type: disc;
+}
+
+.ProseMirror ol {
+  list-style-type: decimal;
+}
+
+.ProseMirror li {
+  margin-bottom: 0.25em;
+}
+
+.ProseMirror li p {
+  margin-bottom: 0.25em;
+}
+
+/* Nested lists */
+.ProseMirror ul ul,
+.ProseMirror ol ol,
+.ProseMirror ul ol,
+.ProseMirror ol ul {
+  margin-top: 0.25em;
+  margin-bottom: 0.25em;
+}
+
+/* Blockquotes */
+.ProseMirror blockquote {
+  border-left: 3px solid #d1d5db;
+  padding-left: 1em;
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: 0.75em;
+  font-style: italic;
+  color: #4b5563;
+}
+
+/* Horizontal rule */
+.ProseMirror hr {
+  border: none;
+  border-top: 1px solid #d1d5db;
+  margin: 1.5em 0;
+}
+
+/* Text alignment */
+.ProseMirror [style*="text-align: center"] {
+  text-align: center;
+}
+
+.ProseMirror [style*="text-align: right"] {
+  text-align: right;
+}
+
+.ProseMirror [style*="text-align: justify"] {
+  text-align: justify;
+}
+
+/* ============================================
+   PAGE STYLING
+   ============================================ */
+
+/* Editor content area */
+.editor-content {
+  width: var(--content-width);
+  min-height: var(--content-height);
+}
+
+/* Cloned content for pages 2+ (inherits ProseMirror styles) */
+.editor-content-clone {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 12pt;
+  line-height: 1.5;
+  color: #1f2937;
+}
+
+.editor-content-clone h1 {
+  font-size: 24pt;
+  font-weight: bold;
+  margin-bottom: 0.5em;
+  margin-top: 1em;
+  line-height: 1.2;
+}
+
+.editor-content-clone h2 {
+  font-size: 18pt;
+  font-weight: bold;
+  margin-bottom: 0.5em;
+  margin-top: 0.8em;
+  line-height: 1.3;
+}
+
+.editor-content-clone h3 {
+  font-size: 14pt;
+  font-weight: bold;
+  margin-bottom: 0.4em;
+  margin-top: 0.6em;
+  line-height: 1.4;
+}
+
+.editor-content-clone p {
+  margin-bottom: 0.75em;
+}
+
+.editor-content-clone ul,
+.editor-content-clone ol {
+  padding-left: 1.5em;
+  margin-bottom: 0.75em;
+}
+
+.editor-content-clone ul {
+  list-style-type: disc;
+}
+
+.editor-content-clone ol {
+  list-style-type: decimal;
+}
+
+.editor-content-clone li {
+  margin-bottom: 0.25em;
+}
+
+.editor-content-clone blockquote {
+  border-left: 3px solid #d1d5db;
+  padding-left: 1em;
+  margin-left: 0;
+  margin-right: 0;
+  margin-bottom: 0.75em;
+  font-style: italic;
+  color: #4b5563;
+}
+
+/* ============================================
+   PRINT STYLES
+   ============================================ */
+
+@media print {
+  /* Hide UI elements when printing */
+  .sticky,
+  [class*="toolbar"],
+  [class*="Toolbar"],
+  .page-break-indicator,
+  .pointer-events-none {
+    display: none !important;
+  }
+
+  /* Reset body */
+  body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Reset page container */
+  .bg-white.shadow-lg {
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    min-height: auto !important;
+  }
+
+  /* Page setup */
+  @page {
+    size: letter;
+    margin: 1in;
+  }
+
+  /* Ensure content flows properly */
+  .ProseMirror {
+    min-height: auto !important;
+  }
+
+  /* Page break handling */
+  .ProseMirror h1,
+  .ProseMirror h2,
+  .ProseMirror h3 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+
+  .ProseMirror p,
+  .ProseMirror li {
+    orphans: 2;
+    widows: 2;
+  }
+
+  /* Avoid breaking inside certain elements */
+  .ProseMirror blockquote,
+  .ProseMirror ul,
+  .ProseMirror ol {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+/* ============================================
+   SCROLLBAR STYLING
+   ============================================ */
+
+/* Custom scrollbar for webkit browsers */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+
+/* ============================================
+   SELECTION STYLING
+   ============================================ */
+
+.ProseMirror ::selection {
+  background: #b4d5fe;
+}
+
+.ProseMirror ::-moz-selection {
+  background: #b4d5fe;
+}
