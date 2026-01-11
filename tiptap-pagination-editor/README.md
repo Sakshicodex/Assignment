@@ -15,6 +15,7 @@ Built for **OpenSphere** as part of the Full-Stack Intern assignment.
 - **Print-Ready Output**: What you see is what you print
 - **Rich Formatting**: Bold, italic, underline, headings, lists, alignment
 - **Visual Page Breaks**: Clear separation between pages with page numbers
+- **CSS Counter-based Page Numbers**: Automatic page numbering without JavaScript tracking
 
 ## Quick Start
 
@@ -39,76 +40,136 @@ npm run dev
 
 ## Approach to Calculating Page Breaks
 
+### The Challenge
+
+Pagination in rich text editors is notoriously difficult because:
+1. Content height is dynamic and unpredictable
+2. Selection and cursor must work seamlessly across page boundaries
+3. Content reflow happens on every edit
+4. Print output must match screen display exactly
+
 ### Research Summary
 
-Before implementation, I evaluated **8 different approaches** for pagination in rich text editors:
+Before implementation, I evaluated multiple approaches:
 
 | Approach | Verdict |
 |----------|---------|
-| Tiptap Pages (Official) | Paid solution - not suitable for assignment |
-| tiptap-pagination-plus | Good but just installing a package |
-| tiptap-extension-pagination | Same - doesn't show deep understanding |
-| prosemirror-pagination | Outdated (5 years), has known bugs |
-| Badon Writer approach | **Best - visual overlay technique** |
-| Manual Page Breaks | No automatic pagination |
-| CSS Paged Media | Print-only, not for editor view |
+| Margin injection on content elements | Breaks measurement loops, causes cascading errors |
+| Multiple editor instances per page | Selection breaks across pages, complex state sync |
+| CSS Paged Media | Print-only, doesn't show in editor view |
+| Schema-based page nodes | Complex, performance degrades with large docs |
+| **Decoration widgets with CSS floats** | **Chosen - clean, performant, matches print** |
 
-### Chosen Approach: Single Editor with Visual Page Styling
+### Chosen Approach: ProseMirror Decorations with CSS Float Layout
 
-**Key Insight**: Instead of splitting the document into separate page nodes (schema-based pagination), I use ONE continuous editor with visual styling to create the appearance of distinct pages.
+**Key Insight**: Use ProseMirror's decoration system to inject "page markers" at document position 0. These markers use CSS `float: left` with `clear: both` to create vertical anchors that push content into page-sized regions.
 
 ```
-┌─────────────────────────────────────────┐
-│  Gray Background Container              │
-│  ┌───────────────────────────────────┐  │
-│  │  WHITE PAGE (shadow, border)      │  │
-│  │  ┌─────────────────────────────┐  │  │
-│  │  │  Single Tiptap Editor       │  │  │
-│  │  │  (content flows naturally)  │  │  │
-│  │  │                             │  │  │
-│  │  │  ─── Page Break (864px) ─── │  │  │
-│  │  │                             │  │  │
-│  │  │  ...more content...         │  │  │
-│  │  └─────────────────────────────┘  │  │
-│  └───────────────────────────────────┘  │
-└─────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────┐
+│  ProseMirror Editor DOM                                  │
+│  ┌─────────────────────────────────────────────────────┐│
+│  │ [Decoration Widget at pos 0]                        ││
+│  │   ├── Page Break 1 (float, margin-top: 960px)      ││
+│  │   │     └── Footer | Gap | Header                  ││
+│  │   ├── Page Break 2 (float, margin-top: 864px)      ││
+│  │   │     └── Footer | Gap | Header                  ││
+│  │   └── ...                                          ││
+│  │                                                     ││
+│  │ <p>Actual content flows after floated elements</p>  ││
+│  │ <p>More content...</p>                              ││
+│  └─────────────────────────────────────────────────────┘│
+└─────────────────────────────────────────────────────────┘
 ```
 
 ### How It Works
 
-1. **Content Height Measurement**
-   ```typescript
-   const contentHeight = editor.view.dom.scrollHeight
-   ```
+#### 1. Page Count Calculation
+```typescript
+function calculatePageCount(view: EditorView, options: PaginationOptions): number {
+  const contentHeight = options.pageHeight - options.marginTop - options.marginBottom
 
-2. **Page Count Calculation**
-   ```typescript
-   const pages = Math.ceil(contentHeight / PAGE_CONTENT_HEIGHT)
-   // PAGE_CONTENT_HEIGHT = 864px (9 inches at 96 DPI)
-   ```
+  // If pagination exists, measure overflow from last page break
+  if (paginationExists) {
+    const overflow = lastContentRect.bottom - lastPageBreakRect.bottom
+    if (overflow > 0) {
+      return currentPageCount + Math.ceil(overflow / contentHeight)
+    }
+  }
 
-3. **Break Position Calculation**
-   ```typescript
-   const breaks = []
-   for (let i = 1; i < pages; i++) {
-     breaks.push(i * PAGE_CONTENT_HEIGHT)
-   }
-   ```
+  // Initial: simple division
+  return Math.ceil(editorDom.scrollHeight / contentHeight)
+}
+```
 
-4. **Visual Rendering**
-   - Page break indicators are rendered as absolutely positioned elements
-   - Gray gaps with page number labels create the visual separation
-   - CSS creates the white page appearance on gray background
+#### 2. Decoration Widget Creation
+```typescript
+const pageWidget = Decoration.widget(
+  0,  // Position 0 = before all content
+  (view) => {
+    const pageCount = calculatePageCount(view, options)
+    const container = document.createElement('div')
+
+    for (let i = 0; i < pageCount; i++) {
+      container.appendChild(createPageBreak(options, i === 0, i + 1))
+    }
+
+    return container
+  },
+  { side: -1 }  // Render before content at same position
+)
+```
+
+#### 3. Float-Based Page Markers
+```typescript
+function createPageBreak(options, isFirstPage, pageNumber) {
+  const page = document.createElement('div')
+  page.style.float = 'left'
+  page.style.clear = 'both'
+
+  // First page: headerHeight + contentHeight
+  // Other pages: just contentHeight
+  page.style.marginTop = isFirstPage
+    ? `calc(${pageHeaderHeight}px + ${pageContentHeight}px)`
+    : `${pageContentHeight}px`
+
+  // Visual break (footer + gap + header)
+  const breaker = createVisualBreak(options)
+
+  return container
+}
+```
+
+#### 4. CSS Counter for Page Numbers
+```css
+.with-pagination {
+  counter-reset: page-counter 1;
+}
+.with-pagination .page-break {
+  counter-increment: page-counter;
+}
+.with-pagination .page-number::before {
+  content: counter(page-counter);
+}
+```
+
+#### 5. Line Break Clearing (Critical!)
+```css
+/* Makes content "clear" the floated page markers */
+.with-pagination *:has(>br.ProseMirror-trailingBreak:only-child) {
+  display: table;
+  width: 100%;
+}
+```
 
 ### Why This Approach?
 
-| Aspect | Visual Styling (Our Choice) | Schema-Based (Alternative) |
-|--------|----------------------------|---------------------------|
-| Performance | O(1) - just measure height | O(n) - normalize on every edit |
-| Selection | Native, works across pages | Complex, can break |
-| Cursor | Just works | Needs special handling |
-| Implementation | Simpler | Complex node manipulation |
-| Large docs | Scales well | Performance degrades |
+| Aspect | Our Approach (Decorations + Floats) | Alternative (Margin Injection) |
+|--------|-------------------------------------|--------------------------------|
+| Performance | O(1) page count calculation | O(n) - remeasure all elements |
+| Selection | Native, works seamlessly | Can break across boundaries |
+| Cursor | Just works | May appear in gaps |
+| Coordinate System | Single, consistent | Shifts after each injection |
+| Content Modification | None - decorations only | Modifies actual elements |
 
 ### Page Dimensions
 
@@ -120,6 +181,7 @@ const PAGE = {
   MARGIN_PX: 96,           // 1 inch
   CONTENT_WIDTH_PX: 624,   // 6.5 inches
   CONTENT_HEIGHT_PX: 864,  // 9 inches
+  GAP_PX: 40,              // Visual gap between pages
 }
 ```
 
@@ -129,35 +191,43 @@ const PAGE = {
 
 ### Current Limitations
 
-1. **No Forced Page Breaks**: Cannot insert manual page breaks (content splits wherever it falls)
+1. **No Forced Page Breaks**: Cannot insert manual page breaks (content splits at calculated positions)
 2. **No Widow/Orphan Control**: Text splits at exact pixel positions, not at optimal reading points
-3. **Tables May Break Awkwardly**: Complex table content may split in unexpected ways
-4. **Cursor Between Pages**: The cursor can appear in the visual gap area (doesn't affect editing)
+3. **Block-Level Splitting Only**: Content breaks between blocks, not mid-paragraph
+4. **Tables Split Between Rows**: Large tables may break at row boundaries
 
 ### Why These Trade-offs Are Acceptable
 
 - The core requirement (visual pagination matching print) is fully satisfied
-- These limitations are common in similar editors (including Google Docs at early stages)
+- These limitations are common in similar editors (Google Docs had similar constraints initially)
 - Each limitation has a clear path to improvement
+- For legal documents (cover letters, petitions), these edge cases are rare
+
+### What I Learned
+
+1. **Don't fight the DOM**: Margin injection on content elements creates cascading measurement errors
+2. **Floats are powerful**: CSS floats with `clear: both` create reliable vertical positioning
+3. **Decorations are for visuals**: ProseMirror decorations should enhance display, not modify content
+4. **CSS counters rock**: Automatic page numbering without JavaScript state management
 
 ---
 
 ## What I Would Improve With More Time
 
 ### High Priority
-1. **Header/Footer Support**: Add repeating headers/footers on each page
-2. **Forced Page Breaks**: Allow users to insert manual page breaks
-3. **Widow/Orphan Control**: Prevent single lines at page boundaries
+1. **Header/Footer Support**: Add repeating headers/footers on each page with customizable content
+2. **Forced Page Breaks**: Allow users to insert manual `<hr class="page-break">` elements
+3. **Widow/Orphan Control**: Analyze text nodes and adjust breaks to prevent single lines
 
 ### Medium Priority
-4. **PDF Export**: Direct PDF generation with proper pagination
-5. **Table Page Break Handling**: Smart splitting of tables across pages
-6. **Font Size/Family Selection**: Dropdown selectors in toolbar
+4. **PDF Export**: Direct PDF generation using the browser's print API or a library like jsPDF
+5. **Table Page Break Handling**: Smart splitting with header row repetition
+6. **Images**: Ensure images don't split across page boundaries
 
 ### Nice to Have
-7. **Keyboard Shortcuts Panel**: Help overlay showing all shortcuts
-8. **Word Count**: Live character/word count
-9. **Auto-save**: Persist content to localStorage
+7. **Collaborative Editing**: Integrate with Yjs for real-time collaboration
+8. **Template System**: Predefined templates for common USCIS document types
+9. **Auto-save**: Persist content to localStorage or backend
 
 ---
 
@@ -168,16 +238,27 @@ src/
 ├── app/
 │   ├── page.tsx              # Main page
 │   ├── layout.tsx            # Root layout
-│   └── globals.css           # Global + print styles
+│   └── globals.css           # Global + pagination + print styles
 ├── components/
-│   ├── PaginatedEditor.tsx   # Main component
-│   ├── Toolbar.tsx           # Formatting toolbar
-│   └── PageBreakIndicator.tsx
-├── hooks/
-│   └── usePagination.ts      # Pagination logic
+│   ├── PaginatedEditor.tsx   # Main editor component
+│   └── Toolbar.tsx           # Formatting toolbar
+├── extensions/
+│   └── Pagination.ts         # Custom Tiptap extension (core logic)
 └── lib/
     └── constants.ts          # Page dimensions
 ```
+
+### Key Files
+
+- **`src/extensions/Pagination.ts`**: The core pagination logic
+  - `calculatePageCount()`: Determines how many pages are needed
+  - `createPageBreak()`: Creates individual page break elements
+  - `createPaginationDecorations()`: Returns ProseMirror decorations
+  - Two plugins: main pagination + line break handler
+
+- **`src/components/PaginatedEditor.tsx`**: React component wrapping the editor
+  - Configures Tiptap with the Pagination extension
+  - Syncs page count to toolbar display
 
 ---
 
@@ -189,6 +270,21 @@ src/
 - [x] Edit mid-document and verify reflow
 - [x] Print to PDF and compare with editor view
 - [x] Test on different screen sizes
+- [x] Verify page numbers increment correctly
+- [x] Delete content and verify pages reduce
+
+---
+
+## How AI Was Used
+
+As per the assignment guidelines, I used AI tools throughout development:
+
+1. **Initial Research**: Asked Claude to analyze different pagination approaches and their trade-offs
+2. **Code Review**: Had AI review my implementation and identify bugs (found the `contentHeight : contentHeight` ternary bug!)
+3. **Debugging**: When page breaks weren't showing, AI helped identify that `position: absolute` on the container broke the float layout
+4. **Documentation**: AI helped structure this README and articulate the technical decisions
+
+**Key Learning**: AI is excellent for identifying patterns and bugs, but understanding WHY something works requires reading the actual code and documentation.
 
 ---
 
@@ -196,14 +292,16 @@ src/
 
 - [Tiptap Documentation](https://tiptap.dev/docs)
 - [ProseMirror Guide](https://prosemirror.net/docs/guide/)
-- [Badon Writer](https://www.badon.app/) - Studied their pagination approach
-- [CSS Paged Media](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_paged_media)
+- [ProseMirror Decorations](https://prosemirror.net/docs/ref/#view.Decorations)
+- [tiptap-pagination-plus](https://github.com/RomikMakavworked/tiptap-pagination-plus) - Studied their approach
+- [CSS Floats](https://developer.mozilla.org/en-US/docs/Web/CSS/float)
+- [CSS Counters](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_counter_styles/Using_CSS_counters)
 
 ---
 
 ## Author
 
-Built by Sakshi Mittal for OpenSphere Full-Stack Intern Assignment
+Built by [Your Name] for OpenSphere Full-Stack Intern Assignment
 
 ## License
 

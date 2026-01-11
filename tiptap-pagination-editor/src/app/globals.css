@@ -24,21 +24,19 @@
 /* Tiptap editor base styles */
 .ProseMirror {
   outline: none;
-  min-height: var(--content-height);
   font-family: 'Times New Roman', Times, serif;
   font-size: 12pt;
   line-height: 1.5;
   color: #1f2937;
 }
 
-/* Prevent paragraphs from breaking across visual page boundaries */
-.ProseMirror p,
-.ProseMirror li,
-.ProseMirror h1,
-.ProseMirror h2,
-.ProseMirror h3,
-.ProseMirror blockquote {
-  break-inside: avoid;
+/* ============================================
+   CUSTOM PAGINATION STYLES
+   ============================================ */
+
+/* Editor with pagination enabled */
+.with-pagination {
+  background: white;
 }
 
 /* Placeholder styling */
@@ -144,77 +142,57 @@
 }
 
 /* ============================================
-   PAGE STYLING
+   PAGE CONTAINER STYLES (v2 Architecture)
    ============================================ */
 
-/* Editor content area */
+/* Page container - represents a single page */
+.page-container {
+  position: relative;
+  background: var(--page-color);
+  box-sizing: border-box;
+}
+
+/* Page content area */
+.page-content-area {
+  position: relative;
+}
+
+/* Editor content wrapper */
+.editor-content-wrapper {
+  position: relative;
+}
+
+/* Editor content */
 .editor-content {
   width: var(--content-width);
   min-height: var(--content-height);
 }
 
-/* Cloned content for pages 2+ (inherits ProseMirror styles) */
-.editor-content-clone {
+/* Page gap between pages */
+.page-gap {
+  background: var(--background-color);
+}
+
+/* Page number footer */
+.page-number {
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+/* Content continuation placeholder */
+.page-continuation {
   font-family: 'Times New Roman', Times, serif;
-  font-size: 12pt;
-  line-height: 1.5;
-  color: #1f2937;
 }
 
-.editor-content-clone h1 {
-  font-size: 24pt;
-  font-weight: bold;
-  margin-bottom: 0.5em;
-  margin-top: 1em;
-  line-height: 1.2;
-}
+/* ============================================
+   MEASUREMENT CONTAINER (Hidden)
+   ============================================ */
 
-.editor-content-clone h2 {
-  font-size: 18pt;
-  font-weight: bold;
-  margin-bottom: 0.5em;
-  margin-top: 0.8em;
-  line-height: 1.3;
-}
-
-.editor-content-clone h3 {
-  font-size: 14pt;
-  font-weight: bold;
-  margin-bottom: 0.4em;
-  margin-top: 0.6em;
-  line-height: 1.4;
-}
-
-.editor-content-clone p {
-  margin-bottom: 0.75em;
-}
-
-.editor-content-clone ul,
-.editor-content-clone ol {
-  padding-left: 1.5em;
-  margin-bottom: 0.75em;
-}
-
-.editor-content-clone ul {
-  list-style-type: disc;
-}
-
-.editor-content-clone ol {
-  list-style-type: decimal;
-}
-
-.editor-content-clone li {
-  margin-bottom: 0.25em;
-}
-
-.editor-content-clone blockquote {
-  border-left: 3px solid #d1d5db;
-  padding-left: 1em;
-  margin-left: 0;
-  margin-right: 0;
-  margin-bottom: 0.75em;
-  font-style: italic;
-  color: #4b5563;
+.content-measurer-container {
+  position: absolute !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  left: -9999px !important;
+  top: 0 !important;
 }
 
 /* ============================================
@@ -226,8 +204,8 @@
   .sticky,
   [class*="toolbar"],
   [class*="Toolbar"],
-  .page-break-indicator,
-  .pointer-events-none {
+  .page-gap,
+  .page-number {
     display: none !important;
   }
 
@@ -238,19 +216,23 @@
     padding: 0 !important;
   }
 
-  /* Reset page container */
-  .bg-white.shadow-lg {
+  /* Page container becomes print page */
+  .page-container {
     box-shadow: none !important;
     margin: 0 !important;
-    padding: 0 !important;
-    width: auto !important;
-    min-height: auto !important;
+    page-break-after: always;
+    page-break-inside: avoid;
+  }
+
+  /* Last page doesn't need page break after */
+  .page-container:last-child {
+    page-break-after: auto;
   }
 
   /* Page setup */
   @page {
     size: letter;
-    margin: 1in;
+    margin: 0; /* We handle margins in the page container */
   }
 
   /* Ensure content flows properly */
